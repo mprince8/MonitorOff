@@ -1,0 +1,19 @@
+# Build output — everything here is reproducible from source.
+MonitorOff.app/
+*.dmg
+.dmg-stage/
+
+# Windows
+windows/dist/
+windows/**/bin/
+windows/**/obj/
+windows/installer/*.msi
+windows/installer/*.wixpdb
+
+# Icon generator scratch (the generated .icns/.ico ARE committed)
+icon/.build/
+
+# Machine-local tooling config
+.claude/settings.local.json
+
+.DS_Store

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSI package for MonitorOff. Built by build-msi.ps1, which passes in the
+  publish directory as -d PublishDir=<path>.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="MonitorOff"
+           Manufacturer="Mason Prince"
+           Version="1.0.0.0"
+           UpgradeCode="EA1941FD-F39D-4C45-A4BA-7EA19A47D959"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <SummaryInformation Description="Disconnect and dim monitors from the notification area." />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of MonitorOff is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="MonitorOffIcon" SourceFile="!(bindpath.icon)MonitorOff.ico" />
+    <Property Id="ARPPRODUCTICON" Value="MonitorOffIcon" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <!-- ARPNOMODIFY is already set by WixUI_InstallDir. -->
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="MonitorOff" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="MonitorOff" Level="1">
+      <ComponentGroupRef Id="AppComponents" />
+    </Feature>
+
+    <ComponentGroup Id="AppComponents">
+      <Component Id="MainExecutable" Directory="INSTALLFOLDER" Guid="94159925-2419-427D-BBB3-B10FAA0B0D79">
+        <File Id="MonitorOffExe"
+              Source="!(bindpath.publish)MonitorOff.exe"
+              KeyPath="yes">
+          <Shortcut Id="StartMenuShortcut"
+                    Directory="ProgramMenuFolder"
+                    Name="MonitorOff"
+                    Description="Disconnect and dim monitors"
+                    Icon="MonitorOffIcon"
+                    WorkingDirectory="INSTALLFOLDER"
+                    Advertise="no" />
+        </File>
+      </Component>
+    </ComponentGroup>
+
+    <!-- Offer to start the app as the installer closes. -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch MonitorOff" />
+    <Property Id="WixShellExecTarget" Value="[#MonitorOffExe]" />
+    <CustomAction Id="LaunchApplication"
+                  BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+                  DllEntry="WixShellExec"
+                  Impersonate="yes" />
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+
+    <UI>
+      <Publish Dialog="ExitDialog"
+               Control="Finish"
+               Event="DoAction"
+               Value="LaunchApplication"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+
+  </Package>
+</Wix>

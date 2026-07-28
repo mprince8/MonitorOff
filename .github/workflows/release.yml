@@ -1,0 +1,81 @@
+# Builds both installers and publishes them as a GitHub Release.
+#
+# Push a tag to cut a release:
+#   git tag v1.0.0 && git push origin v1.0.0
+#
+# Asset names are fixed, because the download page links to
+# /releases/latest/download/<name> and those URLs must not change per release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: Build macOS .dmg
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the app and disk image
+        run: |
+          chmod +x build.sh make-dmg.sh
+          ./make-dmg.sh
+          mv MonitorOff-*.dmg MonitorOff-macOS.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: MonitorOff-macOS.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Build Windows .msi and portable .exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build the installer
+        shell: pwsh
+        working-directory: windows
+        run: .\installer\build-msi.ps1
+
+      - name: Gather artifacts under their published names
+        shell: pwsh
+        run: |
+          Copy-Item windows\installer\MonitorOff.msi MonitorOff-Windows.msi
+          Copy-Item windows\dist\MonitorOff.exe MonitorOff-Windows-portable.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            MonitorOff-Windows.msi
+            MonitorOff-Windows-portable.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Attach the installers to the tag
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
