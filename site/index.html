@@ -203,145 +203,207 @@ section + section { border-top: 1px solid var(--edge); }
   max-width: none; /* short utility line — the reading measure would wrap it early */
 }
 
-/* ── The rig: a working desk, not a screenshot ────────────────────────── */
-.desk {
+/* ── The app, recreated ──────────────────────────────────────────────────
+   The menu bar item and the control panel, rebuilt in CSS from the real
+   AppKit layout in main.swift. Both keep macOS's dark appearance in either
+   page theme, the way a product shot would. */
+.stage {
   margin-top: clamp(2.5rem, 6vw, 4rem);
   background: var(--slab);
   border: 1px solid var(--slab-edge);
   border-radius: 18px;
-  padding: clamp(1.5rem, 4vw, 2.5rem);
+  padding: clamp(1.5rem, 4vw, 2.75rem);
   box-shadow: var(--shadow);
-  overflow: hidden;
 }
 
-.desk-top {
+.stage-top {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem 1.5rem;
-  align-items: center;
+  gap: .4rem 1.5rem;
+  align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 2rem;
+  margin-bottom: 1.75rem;
 }
-.desk-top .eyebrow { color: var(--slab-ink-2); }
-
-.dimmer { display: flex; align-items: center; gap: .75rem; }
-.dimmer label {
+.stage-top .eyebrow { color: var(--slab-ink-2); }
+.stage-hint {
   font-family: var(--mono);
   font-size: .72rem;
-  letter-spacing: .12em;
-  text-transform: uppercase;
   color: var(--slab-ink-2);
-}
-.dimmer input[type="range"] { width: 150px; accent-color: #3AA9FF; }
-.dimmer output {
-  font-family: var(--mono);
-  font-size: .78rem;
-  color: var(--slab-ink);
-  font-variant-numeric: tabular-nums;
-  min-width: 3.2ch;
-}
-
-.rigs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: clamp(1rem, 3vw, 2rem);
-  align-items: end;
-}
-
-.rig { display: grid; justify-items: center; gap: 0; }
-
-.rig-panel {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  border-radius: 9px;
-  background: #E9EDF2;
-  padding: 5px 5px 11px;
-  box-shadow: 0 10px 22px -14px rgb(0 0 0 / .9);
-  transition: opacity .45s ease;
-}
-
-.rig-screen {
-  height: 100%;
-  border-radius: 5px;
-  background:
-    radial-gradient(120% 90% at 22% 12%, #2E6FA8 0%, #17324D 46%, #0A121C 100%);
-  position: relative;
-  overflow: hidden;
-  /* --lit drives the backlight; --dim is the slider. */
-  transition: filter .5s ease, opacity .5s ease;
-  filter: brightness(calc(var(--dim, 1)));
-}
-.rig-screen::after {
-  content: "";
-  position: absolute; inset: 0;
-  background: linear-gradient(115deg, rgb(255 255 255 / .14), transparent 42%);
-}
-
-.rig-neck { width: 22px; height: 13px; background: #D4DAE2; }
-.rig-foot { width: 62px; height: 6px; border-radius: 3px; background: #D4DAE2; }
-
-.rig[data-on="false"] .rig-screen { background: #05080C; filter: none; }
-.rig[data-on="false"] .rig-screen::after { opacity: .04; }
-.rig[data-on="false"] .rig-panel { opacity: .55; }
-
-.rig-meta {
-  margin-top: 1rem;
-  display: grid;
-  justify-items: center;
-  gap: .3rem;
-  text-align: center;
-}
-.rig-name { color: var(--slab-ink); font-weight: 640; font-size: .9rem; }
-
-.pill {
-  font-family: var(--mono);
-  font-size: .66rem;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  padding: .18rem .5rem;
-  border-radius: 999px;
-  border: 1px solid currentColor;
-}
-.rig[data-on="true"]  .pill { color: #43B692; }
-.rig[data-on="false"] .pill { color: #E2605B; }
-
-.rig-btn {
-  margin-top: .8rem;
-  font: inherit;
-  font-size: .85rem;
-  font-weight: 620;
-  padding: .4rem .95rem;
-  border-radius: 7px;
-  background: var(--slab-2);
-  color: var(--slab-ink);
-  border: 1px solid var(--slab-edge);
-  cursor: pointer;
-  transition: border-color .12s ease, color .12s ease;
-}
-.rig-btn:hover { border-color: #3AA9FF; color: #EAF2FA; }
-
-.desk-note {
-  /* Overrides the global paragraph measure, which would otherwise cap this
-     at 62ch and leave the centred text sitting left of the desk. */
-  margin: 1.75rem auto 0;
   max-width: none;
-  min-height: 1.5rem;
-  font-family: var(--mono);
-  font-size: .76rem;
-  color: var(--slab-ink-2);
-  text-align: center;
 }
-.desk-note[data-alarm="true"] { color: #E2605B; }
+
+.shots {
+  display: grid;
+  grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 2.5rem);
+  align-items: start;
+}
+@media (max-width: 58rem) {
+  .shots { grid-template-columns: minmax(0, 1fr); }
+}
+
+.shots figure { margin: 0; min-width: 0; }
+.shots figcaption {
+  margin-top: .95rem;
+  font-family: var(--mono);
+  font-size: .72rem;
+  line-height: 1.55;
+  color: var(--slab-ink-2);
+}
+.shots figcaption[data-alarm="true"] { color: #FF6961; }
+
+/* ── The menu bar item ───────────────────────────────────────────────── */
+.macmenu {
+  background: rgb(56 56 60 / .96);
+  border: .5px solid rgb(255 255 255 / .16);
+  border-radius: 11px;
+  padding: 5px 0;
+  box-shadow: 0 20px 46px -14px rgb(0 0 0 / .8);
+  font-size: 13.5px;
+  color: #F2F2F7;
+  user-select: none;
+}
+
+.mm-item {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr) auto;
+  align-items: center;
+  margin: 0 5px;
+  padding: 4px 9px 4px 3px;
+  border-radius: 5px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  width: calc(100% - 10px);
+  cursor: default;
+  line-height: 1.4;
+}
+.mm-item:hover, .mm-item:focus-visible { background: #0A5FD0; outline: none; }
+
+.mm-tick { font-size: 11.5px; visibility: hidden; }
+.mm-item[data-on="true"] .mm-tick { visibility: visible; }
+.mm-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-keys {
+  color: rgb(255 255 255 / .5);
+  letter-spacing: .07em;
+  padding-left: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+.mm-item:hover .mm-keys, .mm-item:focus-visible .mm-keys { color: rgb(255 255 255 / .88); }
+.mm-sep { height: 1px; background: rgb(255 255 255 / .14); margin: 5px 12px; }
+
+/* ── The control panel window ────────────────────────────────────────── */
+.win {
+  background: #2C2C2E;
+  border: .5px solid rgb(255 255 255 / .14);
+  border-radius: 11px;
+  overflow: hidden;
+  box-shadow: 0 20px 46px -14px rgb(0 0 0 / .8);
+}
+
+.win-bar {
+  display: grid;
+  grid-template-columns: 3.2rem 1fr 3.2rem;
+  align-items: center;
+  padding: .55rem .7rem;
+  background: #3A3A3C;
+  border-bottom: .5px solid rgb(0 0 0 / .55);
+}
+.dots { display: flex; gap: 6px; }
+.dots i { width: 11px; height: 11px; border-radius: 50%; }
+.dots .r { background: #FF5F57; }
+.dots .y { background: #FEBC2E; }
+/* Zoom is greyed out — the window is titled/closable/miniaturizable, not resizable. */
+.dots .g { background: #4E4E52; }
+.win-title { text-align: center; font-size: 13px; font-weight: 600; color: #E9E9EE; }
+
+.win-body { padding: 6px 20px 20px; }
+
+.prow {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 1fr) minmax(80px, 150px) 40px auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+}
+.pname { font-size: 13px; font-weight: 600; color: #F2F2F7; }
+.pstat { font-size: 11px; margin-top: 1px; }
+.prow[data-on="true"]  .pstat { color: #32D74B; }
+.prow[data-on="false"] .pstat { color: #FF453A; }
+.psep { height: 1px; background: rgb(255 255 255 / .1); }
+
+.pslider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / .22);
+  cursor: pointer;
+}
+.pslider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px; height: 15px;
+  border-radius: 50%;
+  background: #F5F5F7;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .55);
+}
+.pslider::-moz-range-thumb {
+  width: 15px; height: 15px;
+  border: 0;
+  border-radius: 50%;
+  background: #F5F5F7;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .55);
+}
+.pslider:disabled { opacity: .35; cursor: default; }
+
+.ppct {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #C7C7CC;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.pbtn {
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: #F2F2F7;
+  background: linear-gradient(#5B5B60, #4E4E53);
+  border: .5px solid rgb(0 0 0 / .5);
+  border-radius: 6px;
+  padding: 4px 12px;
+  cursor: pointer;
+  box-shadow: inset 0 .5px 0 rgb(255 255 255 / .14);
+  white-space: nowrap;
+}
+.prow .pbtn { min-width: 100px; }
+.pbtn:hover { filter: brightness(1.15); }
+.pbtn:active { filter: brightness(.88); }
+
+.pfoot { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 16px; }
+
+/* A real MonitorOff window is never 285px wide. On a phone the row folds:
+   name on its own line, then slider / percentage / button beneath it. */
+@media (max-width: 40rem) {
+  .win-body { padding: 6px 14px 16px; }
+  .prow {
+    grid-template-columns: minmax(0, 1fr) 40px auto;
+    row-gap: 10px;
+  }
+  .prow > :first-child { grid-column: 1 / -1; }
+  .prow .pbtn { min-width: 0; }
+}
 
 @keyframes refuse {
   10%, 90% { transform: translateX(-2px); }
   30%, 70% { transform: translateX(3px); }
   50%      { transform: translateX(-3px); }
 }
-.rig.refusing { animation: refuse .34s ease both; }
-
-@keyframes wake { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.rig { animation: wake .5s ease both; animation-delay: calc(var(--i) * 110ms); }
+.prow.refusing { animation: refuse .34s ease both; }
 
 /* ── Install cards ────────────────────────────────────────────────────── */
 .cards {
@@ -546,19 +608,31 @@ footer { border-top: 1px solid var(--edge); padding-block: 2.5rem 3.5rem; }
       </p>
     </div>
 
-    <!-- The demo is the product, running. -->
-    <div class="desk">
-      <div class="desk-top">
-        <p class="eyebrow">Try it — this is the real behaviour</p>
-        <div class="dimmer">
-          <label for="dim">Dim all</label>
-          <input type="range" id="dim" min="20" max="100" value="100" step="1">
-          <output for="dim" id="dim-out">100%</output>
-        </div>
+    <!-- The actual interface, rebuilt in CSS from main.swift. -->
+    <div class="stage">
+      <div class="stage-top">
+        <p class="eyebrow">The whole app — a menu and one window</p>
+        <p class="stage-hint">macOS shown · Windows is the same layout in native widgets</p>
       </div>
 
-      <div class="rigs" id="rigs"></div>
-      <p class="desk-note" id="note" role="status" aria-live="polite">Disconnect one and watch the desktop reflow.</p>
+      <div class="shots">
+        <figure>
+          <div class="macmenu" id="macmenu"></div>
+          <figcaption>The menu bar item. A tick means connected — choosing a display toggles it.</figcaption>
+        </figure>
+
+        <figure>
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+              <div class="win-title">MonitorOff</div>
+              <div></div>
+            </div>
+            <div class="win-body" id="winbody"></div>
+          </div>
+          <figcaption id="note" role="status" aria-live="polite">This one works — disconnect a display, or drag a dim slider.</figcaption>
+        </figure>
+      </div>
     </div>
   </section>
 
@@ -766,93 +840,152 @@ footer { border-top: 1px solid var(--edge); padding-block: 2.5rem 3.5rem; }
 (() => {
   "use strict";
 
-  /* ── The desk demo ────────────────────────────────────────────────────
-     A faithful model of the app: three displays, a shared dim level, and
-     the same failsafe that refuses to drop your last one. */
+  /* ── The app, running ────────────────────────────────────────────────
+     One state object drives both the menu and the control panel, exactly
+     as AppDelegate.menuNeedsUpdate and ControlPanelController do — so
+     disconnecting in the window updates the tick in the menu. */
 
   const DISPLAYS = [
-    { name: "Built-in Display", on: true },
-    { name: "External 27″",  on: true },
-    { name: "External 24″",  on: true },
+    { name: "Built-in Retina Display", on: true, level: 100 },
+    { name: "Studio Display",          on: true, level: 100 },
+    { name: "LG HDR 4K",               on: true, level: 100 },
   ];
 
-  const rigs = document.getElementById("rigs");
+  const menu = document.getElementById("macmenu");
+  const body = document.getElementById("winbody");
   const note = document.getElementById("note");
-  const dim  = document.getElementById("dim");
-  const dimOut = document.getElementById("dim-out");
+
+  const connected = () => DISPLAYS.filter(d => d.on).length;
 
   function say(text, alarm) {
     note.textContent = text;
     note.dataset.alarm = alarm ? "true" : "false";
   }
 
-  function render() {
-    rigs.replaceChildren(...DISPLAYS.map((d, i) => {
-      const rig = document.createElement("article");
-      rig.className = "rig";
-      rig.dataset.on = String(d.on);
-      rig.style.setProperty("--i", i);
-
-      const panel = document.createElement("div");
-      panel.className = "rig-panel";
-      const screen = document.createElement("div");
-      screen.className = "rig-screen";
-      panel.append(screen);
-
-      const neck = document.createElement("div");
-      neck.className = "rig-neck";
-      const foot = document.createElement("div");
-      foot.className = "rig-foot";
-
-      const meta = document.createElement("div");
-      meta.className = "rig-meta";
-      const name = document.createElement("span");
-      name.className = "rig-name";
-      name.textContent = d.name;
-      const pill = document.createElement("span");
-      pill.className = "pill";
-      pill.textContent = d.on ? "Connected" : "Disconnected";
-      meta.append(name, pill);
-
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "rig-btn";
-      btn.textContent = d.on ? "Disconnect" : "Reconnect";
-      btn.addEventListener("click", () => toggle(i, rig));
-
-      rig.append(panel, neck, foot, meta, btn);
-      return rig;
-    }));
-    applyDim();
-  }
-
-  function toggle(i, rig) {
-    const display = DISPLAYS[i];
-
-    if (display.on && DISPLAYS.filter(d => d.on).length === 1) {
-      // The real failsafe: the app beeps and does nothing.
-      rig.classList.remove("refusing");
-      void rig.offsetWidth;
-      rig.classList.add("refusing");
+  /* The failsafe: the app beeps and refuses rather than leaving you blind. */
+  function toggle(index, rowForShake) {
+    const display = DISPLAYS[index];
+    if (display.on && connected() === 1) {
+      if (rowForShake) {
+        rowForShake.classList.remove("refusing");
+        void rowForShake.offsetWidth;
+        rowForShake.classList.add("refusing");
+      }
       say("Refused — that's your last connected display.", true);
       return;
     }
-
     display.on = !display.on;
-    render();
+    draw();
     say(display.on
       ? display.name + " reconnected."
       : display.name + " disconnected — windows moved to the remaining screens.", false);
   }
 
-  function applyDim() {
-    const level = Number(dim.value) / 100;
-    dimOut.textContent = dim.value + "%";
-    rigs.querySelectorAll(".rig-screen").forEach(s => s.style.setProperty("--dim", level));
+  function reconnectAll() {
+    DISPLAYS.forEach(d => { d.on = true; });
+    draw();
+    say("All displays reconnected.", false);
   }
 
-  dim.addEventListener("input", applyDim);
-  render();
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  /* ── Menu ────────────────────────────────────────────────────────── */
+
+  function menuItem({ label, keys, on, onClick }) {
+    const item = el("button", "mm-item");
+    item.type = "button";
+    if (on != null) item.dataset.on = String(on);
+    item.append(el("span", "mm-tick", "✓"), el("span", "mm-label", label),
+                el("span", "mm-keys", keys || ""));
+    if (onClick) item.addEventListener("click", onClick);
+    return item;
+  }
+
+  function drawMenu() {
+    const items = [menuItem({ label: "Open Control Panel…" }), el("div", "mm-sep")];
+
+    DISPLAYS.forEach((d, i) => {
+      items.push(menuItem({
+        // Matches the Swift: disconnected displays are labelled, not just unticked.
+        label: d.on ? d.name : d.name + " — disconnected",
+        keys: "⌃⌥⌘" + (i + 1),
+        on: d.on,
+        onClick: () => toggle(i, null),
+      }));
+    });
+
+    items.push(el("div", "mm-sep"));
+    items.push(menuItem({ label: "Reconnect All Displays", keys: "⌃⌥⌘0", onClick: reconnectAll }));
+    items.push(el("div", "mm-sep"));
+    items.push(menuItem({ label: "Set Shortcuts…" }));
+    items.push(menuItem({ label: "Quit MonitorOff", keys: "⌘Q" }));
+
+    menu.replaceChildren(...items);
+  }
+
+  /* ── Control panel ───────────────────────────────────────────────── */
+
+  function drawPanel() {
+    const nodes = [];
+
+    DISPLAYS.forEach((d, i) => {
+      const row = el("div", "prow");
+      row.dataset.on = String(d.on);
+
+      const info = el("div");
+      info.append(el("div", "pname", d.name),
+                  el("div", "pstat", d.on ? "Connected" : "Disconnected"));
+
+      const slider = el("input", "pslider");
+      slider.type = "range";
+      slider.min = 5; slider.max = 100; slider.value = d.level;
+      slider.disabled = !d.on;
+      slider.setAttribute("aria-label", "Dim " + d.name);
+
+      const pct = el("div", "ppct", d.level + "%");
+
+      slider.addEventListener("input", () => {
+        d.level = Number(slider.value);
+        pct.textContent = d.level + "%";
+      });
+
+      const button = el("button", "pbtn", d.on ? "Disconnect" : "Reconnect");
+      button.type = "button";
+      button.addEventListener("click", () => toggle(i, row));
+
+      row.append(info, slider, pct, button);
+      nodes.push(row, el("div", "psep"));
+    });
+
+    const foot = el("div", "pfoot");
+    const actions = [
+      ["Reconnect All", reconnectAll],
+      ["Sleep Displays", () => say("Sleeps every screen. Any key wakes them.", false)],
+      ["Reset Dimming", () => {
+        DISPLAYS.forEach(d => { d.level = 100; });
+        draw();
+        say("Dimming reset to 100%.", false);
+      }],
+      ["Shortcuts…", () => say("Opens the shortcut recorder — every combo is rebindable.", false)],
+    ];
+    actions.forEach(([label, handler]) => {
+      const button = el("button", "pbtn", label);
+      button.type = "button";
+      button.addEventListener("click", handler);
+      foot.append(button);
+    });
+    nodes.push(foot);
+
+    body.replaceChildren(...nodes);
+  }
+
+  function draw() { drawMenu(); drawPanel(); }
+  draw();
 
   /* ── Point the visitor at their own platform ─────────────────────────── */
 
