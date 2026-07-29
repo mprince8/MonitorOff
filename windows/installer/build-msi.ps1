@@ -33,9 +33,13 @@ if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
     $env:PATH = "$env:PATH;$env:USERPROFILE\.dotnet\tools"
 }
 
-$installed = & wix extension list --global 2>$null
+# -join forces a scalar. On a clean machine `wix extension list` prints nothing,
+# and -match/-like against an *array* filters rather than compares — an empty
+# array is falsy, so the check below silently skipped adding anything.
+$installed = (& wix extension list --global 2>$null) -join "`n"
+
 foreach ($extension in @('WixToolset.UI.wixext', 'WixToolset.Util.wixext')) {
-    if ($installed -notmatch "$([regex]::Escape($extension))\s+$([regex]::Escape($wixVersion))") {
+    if ($installed -notlike "*$extension $wixVersion*") {
         Write-Host "Adding WiX extension $extension $wixVersion…" -ForegroundColor Cyan
         & wix extension add --global "$extension/$wixVersion"
         if ($LASTEXITCODE -ne 0) { throw "Failed to add WiX extension $extension" }
