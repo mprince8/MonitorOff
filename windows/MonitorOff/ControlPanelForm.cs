@@ -9,6 +9,9 @@ public sealed class ControlPanelForm : Form
     private static ControlPanelForm? _instance;
 
     private readonly TableLayoutPanel _table;
+    private readonly Dictionary<string, TrackBar> _rowSliders = new();
+    private readonly Dictionary<string, Label> _rowPercents = new();
+    private TrackBar? _master;
 
     public static void ShowPanel()
     {
@@ -63,6 +66,7 @@ public sealed class ControlPanelForm : Form
             WrapContents = false,
         };
         layout.Controls.Add(_table);
+        layout.Controls.Add(BuildMasterDim());
         layout.Controls.Add(BuildButtonRow());
         Controls.Add(layout);
 
@@ -75,6 +79,52 @@ public sealed class ControlPanelForm : Form
                 Hide();
             }
         };
+    }
+
+    /// <summary>One slider that moves every connected display at once.</summary>
+    private Control BuildMasterDim()
+    {
+        var row = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            Padding = new Padding(0, 10, 0, 0),
+        };
+
+        row.Controls.Add(new Label
+        {
+            Text = "Dim all",
+            AutoSize = true,
+            Margin = new Padding(0, 8, 8, 0),
+        });
+
+        _master = new TrackBar
+        {
+            Minimum = (int)(DimController.Minimum * 100),
+            Maximum = 100,
+            Value = 100,
+            TickStyle = TickStyle.None,
+            Width = 180,
+            Margin = new Padding(0),
+        };
+        _master.ValueChanged += (_, _) => ApplyMasterDim(_master.Value);
+        row.Controls.Add(_master);
+
+        return row;
+    }
+
+    private void ApplyMasterDim(int percent)
+    {
+        foreach (var display in DisplayController.Shared.Enumerate().Where(d => d.IsActive))
+        {
+            DimController.Shared.SetLevel(display, percent / 100f);
+            if (_rowSliders.TryGetValue(display.Key, out var slider) && slider.Value != percent)
+                slider.Value = percent;
+            if (_rowPercents.TryGetValue(display.Key, out var label))
+                label.Text = $"{percent}%";
+        }
     }
 
     private Control BuildButtonRow()
@@ -137,6 +187,8 @@ public sealed class ControlPanelForm : Form
         foreach (var control in _table.Controls.Cast<Control>().ToArray()) control.Dispose();
         _table.Controls.Clear();
         _table.RowStyles.Clear();
+        _rowSliders.Clear();
+        _rowPercents.Clear();
 
         var displays = DisplayController.Shared.Enumerate();
         _table.RowCount = displays.Count;
@@ -215,6 +267,9 @@ public sealed class ControlPanelForm : Form
                 DisplayController.Shared.Toggle(captured);
                 ScheduleRebuild();
             };
+
+            _rowSliders[display.Key] = slider;
+            _rowPercents[display.Key] = percent;
 
             _table.Controls.Add(info, 0, i);
             _table.Controls.Add(slider, 1, i);

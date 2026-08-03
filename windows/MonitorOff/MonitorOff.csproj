@@ -18,7 +18,7 @@
     <Product>MonitorOff</Product>
     <Company>Mason Prince</Company>
     <Description>Disconnect and dim monitors from the notification area.</Description>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
 
     <!-- Lets the project build from macOS/Linux as well as Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>

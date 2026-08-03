@@ -79,8 +79,16 @@ One row per display:
   changes
 - **Disconnect / Reconnect** button
 
-Bottom buttons: **Reconnect All**, **Sleep Displays** (all screens sleep, wake on any
-key), **Reset Dimming**, **Shortcuts…**
+Below the displays: a **Dim all** slider that moves every connected screen at once, then
+**Reconnect All**, **Sleep Displays** (all screens sleep, wake on any key), **Reset
+Dimming** and **Shortcuts…**
+
+Options along the bottom:
+
+- **Launch at login** — registers the app with macOS's login-item service, so you no
+  longer have to add it by hand. On Windows the equivalent is **Start with Windows**.
+- **Show in Dock** — turn it off to go back to a menu-bar-only app. The menu bar item and
+  the shortcuts work either way.
 
 ## Shortcuts
 

@@ -303,37 +303,46 @@ section + section { border-top: 1px solid var(--edge); }
   box-shadow: 0 20px 46px -14px rgb(0 0 0 / .8);
 }
 
-.win-bar {
-  display: grid;
-  grid-template-columns: 3.2rem 1fr 3.2rem;
-  align-items: center;
-  padding: .55rem .7rem;
-  background: #3A3A3C;
-  border-bottom: .5px solid rgb(0 0 0 / .55);
-}
+/* The real window hides its title and runs content full-height, so the
+   traffic lights float over the panel's own header. */
+.win-bar { padding: 11px 12px 0; }
 .dots { display: flex; gap: 6px; }
 .dots i { width: 11px; height: 11px; border-radius: 50%; }
 .dots .r { background: #FF5F57; }
 .dots .y { background: #FEBC2E; }
-/* Zoom is greyed out — the window is titled/closable/miniaturizable, not resizable. */
+/* Zoom is greyed out — the window is not resizable. */
 .dots .g { background: #4E4E52; }
-.win-title { text-align: center; font-size: 13px; font-weight: 600; color: #E9E9EE; }
 
-.win-body { padding: 6px 20px 20px; }
+.win-body { padding: 10px 20px 20px; display: grid; gap: 12px; }
 
-.prow {
+.pan-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.pan-title { font-size: 17px; font-weight: 640; color: #F2F2F7; letter-spacing: -.01em; }
+.pan-count { font-size: 11px; color: #98989E; }
+
+/* ── One card per display ────────────────────────────────────────────── */
+.dcard {
+  background: #333336;
+  border: 1px solid rgb(255 255 255 / .09);
+  border-radius: 10px;
+  padding: 12px;
   display: grid;
-  grid-template-columns: minmax(7.5rem, 1fr) minmax(80px, 150px) 40px auto;
-  gap: 12px;
-  align-items: center;
-  padding: 12px 0;
+  gap: 10px;
 }
-.pname { font-size: 13px; font-weight: 600; color: #F2F2F7; }
-.pstat { font-size: 11px; margin-top: 1px; }
-.prow[data-on="true"]  .pstat { color: #32D74B; }
-.prow[data-on="false"] .pstat { color: #FF453A; }
-.psep { height: 1px; background: rgb(255 255 255 / .1); }
+.dcard[data-on="false"] { background: rgb(51 51 54 / .45); }
 
+.card-top { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.card-icon { color: #0A84FF; display: grid; place-items: center; }
+.dcard[data-on="false"] .card-icon { color: #6B6B70; }
+.card-name { font-size: 13px; font-weight: 640; color: #F2F2F7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-stat { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #98989E; margin-top: 2px; }
+.card-stat i { width: 7px; height: 7px; border-radius: 50%; background: #32D74B; }
+.dcard[data-on="false"] .card-stat i { background: #FF453A; }
+
+.card-dim { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 34px; gap: 6px; align-items: center; }
+.card-dim svg { color: #6B6B70; }
+.ppct { font-size: 11px; color: #98989E; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── Shared controls ─────────────────────────────────────────────────── */
 .pslider {
   -webkit-appearance: none;
   appearance: none;
@@ -346,27 +355,19 @@ section + section { border-top: 1px solid var(--edge); }
 .pslider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 15px; height: 15px;
+  width: 14px; height: 14px;
   border-radius: 50%;
   background: #F5F5F7;
   box-shadow: 0 1px 3px rgb(0 0 0 / .55);
 }
 .pslider::-moz-range-thumb {
-  width: 15px; height: 15px;
+  width: 14px; height: 14px;
   border: 0;
   border-radius: 50%;
   background: #F5F5F7;
   box-shadow: 0 1px 3px rgb(0 0 0 / .55);
 }
 .pslider:disabled { opacity: .35; cursor: default; }
-
-.ppct {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: #C7C7CC;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
 
 .pbtn {
   font-family: var(--sans);
@@ -380,22 +381,31 @@ section + section { border-top: 1px solid var(--edge); }
   box-shadow: inset 0 .5px 0 rgb(255 255 255 / .14);
   white-space: nowrap;
 }
-.prow .pbtn { min-width: 100px; }
+.dcard .pbtn { min-width: 104px; }
+/* Reconnect is the accented action, matching the Mac build. */
+.dcard[data-on="false"] .pbtn { background: #0A6FD8; border-color: transparent; }
 .pbtn:hover { filter: brightness(1.15); }
 .pbtn:active { filter: brightness(.88); }
 
-.pfoot { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 16px; }
+.pan-sep { height: 1px; background: rgb(255 255 255 / .1); }
 
-/* A real MonitorOff window is never 285px wide. On a phone the row folds:
-   name on its own line, then slider / percentage / button beneath it. */
+.pan-master { display: grid; grid-template-columns: 52px auto minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.pan-master span { font-size: 12px; color: #E3E3E6; }
+.pan-master svg { color: #6B6B70; }
+
+.pfoot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pfoot .pbtn { padding: 4px 6px; text-align: center; }
+
+.pan-opts { display: flex; flex-wrap: wrap; gap: 18px; }
+.pan-opt { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #E3E3E6; cursor: pointer; }
+.pan-opt input { accent-color: #0A84FF; margin: 0; }
+
+/* A real MonitorOff window is never 285px wide. */
 @media (max-width: 40rem) {
-  .win-body { padding: 6px 14px 16px; }
-  .prow {
-    grid-template-columns: minmax(0, 1fr) 40px auto;
-    row-gap: 10px;
-  }
-  .prow > :first-child { grid-column: 1 / -1; }
-  .prow .pbtn { min-width: 0; }
+  .win-body { padding: 10px 14px 16px; }
+  .card-top { grid-template-columns: 26px minmax(0, 1fr); row-gap: 10px; }
+  .card-top .pbtn { grid-column: 1 / -1; min-width: 0; }
+  .pfoot { grid-template-columns: repeat(2, 1fr); }
 }
 
 @keyframes refuse {
@@ -403,7 +413,7 @@ section + section { border-top: 1px solid var(--edge); }
   30%, 70% { transform: translateX(3px); }
   50%      { transform: translateX(-3px); }
 }
-.prow.refusing { animation: refuse .34s ease both; }
+.dcard.refusing { animation: refuse .34s ease both; }
 
 /* ── Install cards ────────────────────────────────────────────────────── */
 .cards {
@@ -625,8 +635,6 @@ footer { border-top: 1px solid var(--edge); padding-block: 2.5rem 3.5rem; }
           <div class="win">
             <div class="win-bar">
               <div class="dots"><i class="r"></i><i class="y"></i><i class="g"></i></div>
-              <div class="win-title">MonitorOff</div>
-              <div></div>
             </div>
             <div class="win-body" id="winbody"></div>
           </div>
@@ -846,7 +854,7 @@ footer { border-top: 1px solid var(--edge); padding-block: 2.5rem 3.5rem; }
      disconnecting in the window updates the tick in the menu. */
 
   const DISPLAYS = [
-    { name: "Built-in Retina Display", on: true, level: 100 },
+    { name: "Built-in Retina Display", on: true, level: 100, builtin: true },
     { name: "Studio Display",          on: true, level: 100 },
     { name: "LG HDR 4K",               on: true, level: 100 },
   ];
@@ -930,16 +938,47 @@ footer { border-top: 1px solid var(--edge); padding-block: 2.5rem 3.5rem; }
 
   /* ── Control panel ───────────────────────────────────────────────── */
 
+  const ICONS = {
+    laptop: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg>',
+    display: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.8"/><path d="M9 20h6M12 16v4"/></svg>',
+    sunMin: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/></svg>',
+    sunMax: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>',
+  };
+
+  function svg(markup) {
+    const span = document.createElement("span");
+    span.innerHTML = markup;
+    return span.firstChild;
+  }
+
   function drawPanel() {
     const nodes = [];
 
+    // Header: the window hides its own title, so the panel draws one.
+    const head = el("div", "pan-head");
+    head.append(el("span", "pan-title", "Displays"),
+                el("span", "pan-count", `${connected()} of ${DISPLAYS.length} connected`));
+    nodes.push(head);
+
     DISPLAYS.forEach((d, i) => {
-      const row = el("div", "prow");
-      row.dataset.on = String(d.on);
+      const card = el("div", "dcard");
+      card.dataset.on = String(d.on);
+
+      const icon = el("div", "card-icon");
+      icon.append(svg(d.builtin ? ICONS.laptop : ICONS.display));
 
       const info = el("div");
-      info.append(el("div", "pname", d.name),
-                  el("div", "pstat", d.on ? "Connected" : "Disconnected"));
+      info.append(el("div", "card-name", d.name));
+      const stat = el("div", "card-stat");
+      stat.append(el("i"), document.createTextNode(d.on ? "Connected" : "Disconnected"));
+      info.append(stat);
+
+      const button = el("button", "pbtn", d.on ? "Disconnect" : "Reconnect");
+      button.type = "button";
+      button.addEventListener("click", () => toggle(i, card));
+
+      const top = el("div", "card-top");
+      top.append(icon, info, button);
 
       const slider = el("input", "pslider");
       slider.type = "range";
@@ -948,19 +987,44 @@ footer { border-top: 1px solid var(--edge); padding-block: 2.5rem 3.5rem; }
       slider.setAttribute("aria-label", "Dim " + d.name);
 
       const pct = el("div", "ppct", d.level + "%");
-
       slider.addEventListener("input", () => {
         d.level = Number(slider.value);
         pct.textContent = d.level + "%";
       });
 
-      const button = el("button", "pbtn", d.on ? "Disconnect" : "Reconnect");
-      button.type = "button";
-      button.addEventListener("click", () => toggle(i, row));
+      const dim = el("div", "card-dim");
+      dim.append(svg(ICONS.sunMin), slider, svg(ICONS.sunMax), pct);
 
-      row.append(info, slider, pct, button);
-      nodes.push(row, el("div", "psep"));
+      card.append(top, dim);
+      nodes.push(card);
     });
+
+    nodes.push(el("div", "pan-sep"));
+
+    // Master dim: moves every connected display at once.
+    const lit = DISPLAYS.filter(d => d.on);
+    const average = lit.length
+      ? Math.round(lit.reduce((sum, d) => sum + d.level, 0) / lit.length)
+      : 100;
+
+    const master = el("input", "pslider");
+    master.type = "range";
+    master.min = 5; master.max = 100; master.value = average;
+    master.disabled = lit.length === 0;
+    master.setAttribute("aria-label", "Dim all displays");
+    master.addEventListener("input", () => {
+      const value = Number(master.value);
+      DISPLAYS.forEach(d => { if (d.on) d.level = value; });
+      body.querySelectorAll(".dcard").forEach((card, i) => {
+        if (!DISPLAYS[i].on) return;
+        card.querySelector(".pslider").value = value;
+        card.querySelector(".ppct").textContent = value + "%";
+      });
+    });
+
+    const masterRow = el("div", "pan-master");
+    masterRow.append(el("span", null, "Dim all"), svg(ICONS.sunMin), master, svg(ICONS.sunMax));
+    nodes.push(masterRow);
 
     const foot = el("div", "pfoot");
     const actions = [
@@ -979,7 +1043,18 @@ footer { border-top: 1px solid var(--edge); padding-block: 2.5rem 3.5rem; }
       button.addEventListener("click", handler);
       foot.append(button);
     });
-    nodes.push(foot);
+    nodes.push(foot, el("div", "pan-sep"));
+
+    const opts = el("div", "pan-opts");
+    [["Launch at login", false], ["Show in Dock", true]].forEach(([label, on]) => {
+      const wrap = el("label", "pan-opt");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = on;
+      wrap.append(box, document.createTextNode(label));
+      opts.append(wrap);
+    });
+    nodes.push(opts);
 
     body.replaceChildren(...nodes);
   }

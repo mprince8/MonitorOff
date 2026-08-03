@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import ServiceManagement
 
 // MARK: - Display model
 
@@ -336,20 +337,125 @@ final class HotkeyManager {
     }
 }
 
+// MARK: - Preferences
+
+/// The handful of things the user can turn on and off.
+final class Preferences {
+    static let shared = Preferences()
+
+    private let defaults = UserDefaults.standard
+    private let dockKey = "ShowInDock"
+
+    /// Dock icon and app switcher presence. The menu bar item is unaffected.
+    var showInDock: Bool {
+        get { defaults.object(forKey: dockKey) as? Bool ?? true }
+        set {
+            defaults.set(newValue, forKey: dockKey)
+            applyActivationPolicy()
+        }
+    }
+
+    func applyActivationPolicy() {
+        NSApp.setActivationPolicy(showInDock ? .regular : .accessory)
+        // Coming back from .accessory leaves the app unfocused; re-activate so
+        // the window the user is looking at stays in front.
+        if showInDock { NSApp.activate(ignoringOtherApps: true) }
+    }
+
+    /// Login items, via the modern macOS 13 service rather than a helper bundle.
+    var launchAtLogin: Bool {
+        get { SMAppService.mainApp.status == .enabled }
+        set {
+            do {
+                if newValue {
+                    try SMAppService.mainApp.register()
+                } else {
+                    try SMAppService.mainApp.unregister()
+                }
+            } catch {
+                // Unsigned builds can be refused by the service — say so rather
+                // than silently leaving the checkbox in a lying state.
+                let alert = NSAlert()
+                alert.messageText = "Couldn't change the login item"
+                alert.informativeText =
+                    "\(error.localizedDescription)\n\nYou can still add MonitorOff by hand in "
+                    + "System Settings → General → Login Items."
+                alert.alertStyle = .warning
+                alert.runModal()
+            }
+        }
+    }
+}
+
+/// A rounded, bordered container that sizes itself to its content.
+/// NSBox will not do this reliably with an Auto Layout content view.
+final class CardView: NSView {
+    private let isActive: Bool
+
+    init(content: NSView, isActive: Bool) {
+        self.isActive = isActive
+        super.init(frame: .zero)
+
+        wantsLayer = true
+        layer?.cornerCurve = .continuous
+        layer?.cornerRadius = 10
+        layer?.borderWidth = 1
+
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            content.topAnchor.constraint(equalTo: topAnchor, constant: 12),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -12),
+        ])
+        applyColors()
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Layer colours are raw CGColors, so they need repainting when the user
+    /// switches between light and dark.
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyColors()
+    }
+
+    private func applyColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.borderColor = NSColor.separatorColor.cgColor
+            layer?.backgroundColor = isActive
+                ? NSColor.controlBackgroundColor.cgColor
+                : NSColor.controlBackgroundColor.withAlphaComponent(0.4).cgColor
+        }
+    }
+}
+
 // MARK: - Control panel window
 
 final class ControlPanelController: NSObject, NSWindowDelegate {
     static let shared = ControlPanelController()
 
+    private static let contentWidth: CGFloat = 460
+
     private var window: NSWindow?
+    private var isFirstShow = true
+
+    private var percentLabels: [CGDirectDisplayID: NSTextField] = [:]
+    private var rowSliders: [CGDirectDisplayID: NSSlider] = [:]
+    private var masterSlider: NSSlider?
 
     func show() {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 300),
-                             styleMask: [.titled, .closable, .miniaturizable],
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Self.contentWidth, height: 320),
+                             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                              backing: .buffered,
                              defer: false)
             w.title = "MonitorOff"
+            // The header below draws its own title, so the real one gets out of the way.
+            w.titleVisibility = .hidden
+            w.titlebarAppearsTransparent = true
+            w.isMovableByWindowBackground = true
             w.isReleasedWhenClosed = false
             w.delegate = self
             window = w
@@ -363,8 +469,6 @@ final class ControlPanelController: NSObject, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
-    private var isFirstShow = true
-
     func refreshIfVisible() {
         guard let window = window, window.isVisible else { return }
         refresh()
@@ -372,78 +476,205 @@ final class ControlPanelController: NSObject, NSWindowDelegate {
 
     private func refresh() {
         guard let window = window else { return }
+        percentLabels.removeAll()
+        rowSliders.removeAll()
+
         let content = buildContent()
         window.contentView = content
+        // fittingSize is meaningless until the constraints have been resolved.
+        content.layoutSubtreeIfNeeded()
         window.setContentSize(content.fittingSize)
     }
 
-    private func buildContent() -> NSStackView {
-        var views: [NSView] = []
+    // MARK: Layout
 
-        for display in DisplayController.shared.onlineDisplays() {
-            views.append(makeRow(for: display))
-            views.append(makeSeparator())
+    private func buildContent() -> NSView {
+        let displays = DisplayController.shared.onlineDisplays()
+
+        var views: [NSView] = [makeHeader(displays)]
+        if displays.isEmpty {
+            views.append(makePlaceholder())
+        } else {
+            views.append(contentsOf: displays.map { makeCard(for: $0) })
         }
-
+        views.append(makeDivider())
+        views.append(makeMasterDim(displays))
         views.append(makeButtonRow())
+        views.append(makeDivider())
+        views.append(makeOptions())
 
         let stack = NSStackView(views: views)
         stack.orientation = .vertical
-        stack.alignment = .leading
+        // .width makes every row span the stack, so one width constraint sizes all.
+        stack.alignment = .width
         stack.spacing = 12
-        stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
+        // Extra headroom so nothing collides with the traffic lights.
+        stack.edgeInsets = NSEdgeInsets(top: 34, left: 20, bottom: 20, right: 20)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.widthAnchor.constraint(equalToConstant: Self.contentWidth).isActive = true
         return stack
     }
 
-    private func makeRow(for display: Display) -> NSView {
+    private func makeHeader(_ displays: [Display]) -> NSView {
+        let title = NSTextField(labelWithString: "Displays")
+        title.font = .systemFont(ofSize: 17, weight: .semibold)
+
+        let connected = displays.filter(\.isActive).count
+        let summary = NSTextField(labelWithString:
+            displays.isEmpty ? "None found"
+                             : "\(connected) of \(displays.count) connected")
+        summary.font = .systemFont(ofSize: 11)
+        summary.textColor = .secondaryLabelColor
+
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        let row = NSStackView(views: [title, spacer, summary])
+        row.orientation = .horizontal
+        row.alignment = .firstBaseline
+        return row
+    }
+
+    private func makePlaceholder() -> NSView {
+        let label = NSTextField(labelWithString: "No displays found.")
+        label.textColor = .secondaryLabelColor
+        return label
+    }
+
+    private func symbol(_ name: String, size: CGFloat, weight: NSFont.Weight = .regular) -> NSImage? {
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        return image?.withSymbolConfiguration(
+            NSImage.SymbolConfiguration(pointSize: size, weight: weight))
+    }
+
+    /// One rounded card per display: icon, name, status, brightness, connect toggle.
+    private func makeCard(for display: Display) -> NSView {
+        let icon = NSImageView()
+        icon.image = symbol(display.isBuiltin ? "laptopcomputer" : "display", size: 20)
+        icon.contentTintColor = display.isActive ? .controlAccentColor : .tertiaryLabelColor
+        icon.widthAnchor.constraint(equalToConstant: 26).isActive = true
+
         let name = NSTextField(labelWithString: display.name)
-        name.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
+        name.font = .systemFont(ofSize: 13, weight: .semibold)
+        name.lineBreakMode = .byTruncatingTail
+
+        let dot = NSImageView()
+        dot.image = symbol("circle.fill", size: 7)
+        dot.contentTintColor = display.isActive ? .systemGreen : .systemRed
 
         let status = NSTextField(labelWithString: display.isActive ? "Connected" : "Disconnected")
-        status.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-        status.textColor = display.isActive ? .systemGreen : .systemRed
+        status.font = .systemFont(ofSize: 11)
+        status.textColor = .secondaryLabelColor
 
-        let info = NSStackView(views: [name, status])
+        let statusRow = NSStackView(views: [dot, status])
+        statusRow.orientation = .horizontal
+        statusRow.spacing = 4
+        statusRow.alignment = .centerY
+
+        let info = NSStackView(views: [name, statusRow])
         info.orientation = .vertical
         info.alignment = .leading
         info.spacing = 2
-        info.widthAnchor.constraint(greaterThanOrEqualToConstant: 150).isActive = true
 
+        let titleRow = NSStackView(views: [icon, info])
+        titleRow.orientation = .horizontal
+        titleRow.alignment = .centerY
+        titleRow.spacing = 8
+
+        let button = NSButton(title: display.isActive ? "Disconnect" : "Reconnect",
+                              target: self, action: #selector(toggleTapped(_:)))
+        button.tag = Int(display.id)
+        button.bezelStyle = .rounded
+        button.controlSize = .regular
+        if !display.isActive {
+            button.keyEquivalent = ""
+            button.bezelColor = .controlAccentColor
+        }
+        button.widthAnchor.constraint(equalToConstant: 104).isActive = true
+
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        let top = NSStackView(views: [titleRow, spacer, button])
+        top.orientation = .horizontal
+        top.alignment = .centerY
+        top.spacing = 10
+
+        // Brightness row
         let level = DimController.shared.level(for: display.id)
 
-        let percent = NSTextField(labelWithString: "\(Int(level * 100))%")
-        percent.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize,
-                                                        weight: .regular)
-        percent.widthAnchor.constraint(equalToConstant: 42).isActive = true
+        let low = NSImageView()
+        low.image = symbol("sun.min", size: 11)
+        low.contentTintColor = .tertiaryLabelColor
+
+        let high = NSImageView()
+        high.image = symbol("sun.max", size: 13)
+        high.contentTintColor = .tertiaryLabelColor
 
         let slider = NSSlider(value: Double(level), minValue: 0.05, maxValue: 1.0,
                               target: self, action: #selector(sliderChanged(_:)))
         slider.tag = Int(display.id)
         slider.isContinuous = true
         slider.isEnabled = display.isActive
-        slider.widthAnchor.constraint(greaterThanOrEqualToConstant: 150).isActive = true
-        sliderPercentLabels[display.id] = percent
+        slider.controlSize = .small
+        rowSliders[display.id] = slider
 
-        let button = NSButton(title: display.isActive ? "Disconnect" : "Reconnect",
-                              target: self, action: #selector(toggleTapped(_:)))
-        button.tag = Int(display.id)
-        button.bezelStyle = .rounded
-        button.widthAnchor.constraint(greaterThanOrEqualToConstant: 100).isActive = true
+        let percent = NSTextField(labelWithString: "\(Int(level * 100))%")
+        percent.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        percent.textColor = .secondaryLabelColor
+        percent.alignment = .right
+        percent.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        percentLabels[display.id] = percent
 
-        let row = NSStackView(views: [info, slider, percent, button])
-        row.orientation = .horizontal
-        row.alignment = .centerY
-        row.spacing = 12
-        return row
+        let dimRow = NSStackView(views: [low, slider, high, percent])
+        dimRow.orientation = .horizontal
+        dimRow.alignment = .centerY
+        dimRow.spacing = 6
+
+        let inner = NSStackView(views: [top, dimRow])
+        inner.orientation = .vertical
+        inner.alignment = .width
+        inner.spacing = 10
+
+        return CardView(content: inner, isActive: display.isActive)
     }
 
-    private var sliderPercentLabels: [CGDirectDisplayID: NSTextField] = [:]
-
-    private func makeSeparator() -> NSView {
+    private func makeDivider() -> NSView {
         let box = NSBox()
         box.boxType = .separator
-        box.widthAnchor.constraint(greaterThanOrEqualToConstant: 440).isActive = true
         return box
+    }
+
+    /// One slider that moves every connected display at once.
+    private func makeMasterDim(_ displays: [Display]) -> NSView {
+        let active = displays.filter(\.isActive)
+        let average = active.isEmpty ? 1
+            : active.map { DimController.shared.level(for: $0.id) }.reduce(0, +) / Float(active.count)
+
+        let label = NSTextField(labelWithString: "Dim all")
+        label.font = .systemFont(ofSize: 12)
+        label.widthAnchor.constraint(equalToConstant: 52).isActive = true
+
+        let low = NSImageView()
+        low.image = symbol("sun.min", size: 11)
+        low.contentTintColor = .tertiaryLabelColor
+
+        let high = NSImageView()
+        high.image = symbol("sun.max", size: 13)
+        high.contentTintColor = .tertiaryLabelColor
+
+        let slider = NSSlider(value: Double(average), minValue: 0.05, maxValue: 1.0,
+                              target: self, action: #selector(masterChanged(_:)))
+        slider.isContinuous = true
+        slider.isEnabled = !active.isEmpty
+        slider.controlSize = .small
+        masterSlider = slider
+
+        let row = NSStackView(views: [label, low, slider, high])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 6
+        return row
     }
 
     private func makeButtonRow() -> NSView {
@@ -455,11 +686,36 @@ final class ControlPanelController: NSObject, NSWindowDelegate {
                              action: #selector(resetDimTapped))
         let shortcuts = NSButton(title: "Shortcuts…", target: self,
                                  action: #selector(shortcutsTapped))
-        for b in [reconnect, sleep, reset, shortcuts] { b.bezelStyle = .rounded }
+        for b in [reconnect, sleep, reset, shortcuts] {
+            b.bezelStyle = .rounded
+            b.controlSize = .regular
+        }
 
         let row = NSStackView(views: [reconnect, sleep, reset, shortcuts])
         row.orientation = .horizontal
-        row.spacing = 10
+        row.spacing = 8
+        row.distribution = .fillEqually
+        return row
+    }
+
+    private func makeOptions() -> NSView {
+        let login = NSButton(checkboxWithTitle: "Launch at login",
+                             target: self, action: #selector(launchAtLoginToggled(_:)))
+        login.state = Preferences.shared.launchAtLogin ? .on : .off
+        login.font = .systemFont(ofSize: 12)
+
+        let dock = NSButton(checkboxWithTitle: "Show in Dock",
+                            target: self, action: #selector(showInDockToggled(_:)))
+        dock.state = Preferences.shared.showInDock ? .on : .off
+        dock.font = .systemFont(ofSize: 12)
+
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        let row = NSStackView(views: [login, dock, spacer])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 18
         return row
     }
 
@@ -468,7 +724,16 @@ final class ControlPanelController: NSObject, NSWindowDelegate {
     @objc private func sliderChanged(_ sender: NSSlider) {
         let id = CGDirectDisplayID(UInt32(sender.tag))
         DimController.shared.setLevel(Float(sender.doubleValue), for: id)
-        sliderPercentLabels[id]?.stringValue = "\(Int(sender.doubleValue * 100))%"
+        percentLabels[id]?.stringValue = "\(Int(sender.doubleValue * 100))%"
+    }
+
+    @objc private func masterChanged(_ sender: NSSlider) {
+        let value = Float(sender.doubleValue)
+        for display in DisplayController.shared.onlineDisplays() where display.isActive {
+            DimController.shared.setLevel(value, for: display.id)
+            rowSliders[display.id]?.doubleValue = sender.doubleValue
+            percentLabels[display.id]?.stringValue = "\(Int(value * 100))%"
+        }
     }
 
     @objc private func toggleTapped(_ sender: NSButton) {
@@ -496,6 +761,16 @@ final class ControlPanelController: NSObject, NSWindowDelegate {
 
     @objc private func shortcutsTapped() {
         ShortcutsWindowController.shared.show()
+    }
+
+    @objc private func launchAtLoginToggled(_ sender: NSButton) {
+        Preferences.shared.launchAtLogin = (sender.state == .on)
+        // The service is the source of truth; show what it actually did.
+        sender.state = Preferences.shared.launchAtLogin ? .on : .off
+    }
+
+    @objc private func showInDockToggled(_ sender: NSButton) {
+        Preferences.shared.showInDock = (sender.state == .on)
     }
 
     private func scheduleRefresh() {
@@ -653,6 +928,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // The app runs as a regular Dock app, so it needs a real menu bar.
         buildMainMenu()
+        Preferences.shared.applyActivationPolicy()
 
         HotkeyManager.shared.handler = { [weak self] id in self?.handleHotkey(id) }
         HotkeyManager.shared.registerAll()
