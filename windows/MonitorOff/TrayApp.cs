@@ -22,6 +22,11 @@ public sealed class TrayApp : ApplicationContext
             Visible = true,
             ContextMenuStrip = _menu,
         };
+        // Left-click opens the panel; right-click gets the menu automatically.
+        _tray.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left) ControlPanelForm.ShowPanel();
+        };
         _tray.DoubleClick += (_, _) => ControlPanelForm.ShowPanel();
 
         HotkeyManager.Shared.Triggered += HandleHotkey;
@@ -31,6 +36,9 @@ public sealed class TrayApp : ApplicationContext
 
         // Gamma dimming is dropped whenever the desktop is reconfigured — put it back.
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+
+        // Launching should show something, not just add a tray icon.
+        ControlPanelForm.ShowPanel();
     }
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)

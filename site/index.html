@@ -611,7 +611,7 @@ footer { border-top: 1px solid var(--edge); padding-block: 2.5rem 3.5rem; }
     <!-- The actual interface, rebuilt in CSS from main.swift. -->
     <div class="stage">
       <div class="stage-top">
-        <p class="eyebrow">The whole app — a menu and one window</p>
+        <p class="eyebrow">The whole app — a menu bar item and one window</p>
         <p class="stage-hint">macOS shown · Windows is the same layout in native widgets</p>
       </div>
 
@@ -653,7 +653,7 @@ footer { border-top: 1px solid var(--edge); padding-block: 2.5rem 3.5rem; }
           <li><span>Open <strong>MonitorOff-macOS.dmg</strong> and drag the app onto the Applications folder.</span></li>
           <li><span>In Applications, <strong>right-click MonitorOff → Open</strong>. Using right-click matters — double-clicking gives you no way past Gatekeeper.</span></li>
           <li><span>Click <strong>Open</strong> in the dialog. Only needed once.</span></li>
-          <li><span>Look for the display icon in the menu bar. To start it at login, add it under <strong>System Settings → General → Login Items</strong>.</span></li>
+          <li><span>MonitorOff opens its control panel, and lives in both the Dock and the menu bar. To start it at login, add it under <strong>System Settings → General → Login Items</strong>.</span></li>
         </ol>
         <div class="flag">
           <b>If macOS says the app "is damaged":</b> that's the quarantine flag, not a real problem.
@@ -668,7 +668,7 @@ footer { border-top: 1px solid var(--edge); padding-block: 2.5rem 3.5rem; }
           <li><span>Run <strong>MonitorOff-Windows.msi</strong>.</span></li>
           <li><span>SmartScreen will say "Windows protected your PC". Click <strong>More info → Run anyway</strong>.</span></li>
           <li><span>Accept the admin prompt — the installer writes to Program Files.</span></li>
-          <li><span>MonitorOff appears in the notification area. Tick <strong>Start with Windows</strong> in its control panel to launch it at sign-in.</span></li>
+          <li><span>MonitorOff opens its control panel and sits in the notification area. Tick <strong>Start with Windows</strong> in it to launch at sign-in.</span></li>
         </ol>
         <div class="flag">
           <b>Prefer not to install?</b> The portable <code>.exe</code> is the whole app in one

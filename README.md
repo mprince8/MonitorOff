@@ -28,8 +28,8 @@ Requires Xcode Command Line Tools: `xcode-select --install`
 ```
 
 That builds the app, copies it into `/Applications` and launches it — after which
-MonitorOff shows up in Launchpad and Spotlight like any other app. `./build.sh` builds
-without installing.
+MonitorOff shows up in Launchpad, Spotlight and the Dock like any other app.
+`./build.sh` builds without installing.
 
 To hand it to someone else, build a disk image:
 
@@ -67,7 +67,11 @@ that differ from the Mac build.
 
 ## Control panel
 
-Menu bar / tray icon → **Open Control Panel…** One row per display:
+MonitorOff is a normal windowed app *and* a menu bar / notification area item. It opens
+its control panel on launch, and clicking its Dock or taskbar icon brings the panel back
+after you close it. Closing the window leaves the app running in the menu bar.
+
+One row per display:
 
 - Name + connection status
 - **Dim slider** — real hardware brightness where the display supports it, software

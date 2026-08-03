@@ -22,5 +22,5 @@ touch "$DEST"
 echo
 echo "Installed $DEST"
 open "$DEST"
-echo "MonitorOff is running — look for the display icon in the menu bar."
+echo "MonitorOff is running — in the Dock, and in the menu bar."
 echo "To launch it at login: System Settings → General → Login Items → +"

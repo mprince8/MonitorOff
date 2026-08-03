@@ -35,6 +35,9 @@ public sealed class ControlPanelForm : Form
         Font = SystemFonts.MessageBoxFont;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
+        // Gives MonitorOff a taskbar button whenever the panel is open, so it
+        // can be alt-tabbed to and clicked like any other app.
+        ShowInTaskbar = true;
         StartPosition = FormStartPosition.CenterScreen;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;

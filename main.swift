@@ -356,9 +356,14 @@ final class ControlPanelController: NSObject, NSWindowDelegate {
         }
         refresh()
         NSApp.activate(ignoringOtherApps: true)
-        window?.center()
+        if isFirstShow {
+            window?.center()
+            isFirstShow = false
+        }
         window?.makeKeyAndOrderFront(nil)
     }
+
+    private var isFirstShow = true
 
     func refreshIfVisible() {
         guard let window = window, window.isVisible else { return }
@@ -634,7 +639,8 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
-    private let menu = NSMenu()
+    private let statusMenu = NSMenu()
+    private let displaysMenu = NSMenu(title: "Displays")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -642,8 +648,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.image = NSImage(systemSymbolName: "display",
                                    accessibilityDescription: "MonitorOff")
         }
-        menu.delegate = self
-        statusItem.menu = menu
+        statusMenu.delegate = self
+        statusItem.menu = statusMenu
+
+        // The app runs as a regular Dock app, so it needs a real menu bar.
+        buildMainMenu()
 
         HotkeyManager.shared.handler = { [weak self] id in self?.handleHotkey(id) }
         HotkeyManager.shared.registerAll()
@@ -658,6 +667,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DimController.shared.reapplyAll()
             ControlPanelController.shared.refreshIfVisible()
         }
+
+        // Launching from the Dock or Finder should show something.
+        ControlPanelController.shared.show()
+    }
+
+    /// Clicking the Dock icon with no window open reopens the control panel.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { ControlPanelController.shared.show() }
+        return true
+    }
+
+    /// Closing the control panel leaves the app alive in the menu bar.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    // MARK: Main menu
+
+    private func buildMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "MonitorOff")
+        appMenu.addItem(withTitle: "About MonitorOff",
+                        action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+                        keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Open Control Panel…",
+                        action: #selector(openPanel), keyEquivalent: ",")
+        appMenu.addItem(withTitle: "Set Shortcuts…",
+                        action: #selector(openShortcuts), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide MonitorOff",
+                        action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let hideOthers = appMenu.addItem(withTitle: "Hide Others",
+                                         action: #selector(NSApplication.hideOtherApplications(_:)),
+                                         keyEquivalent: "h")
+        hideOthers.keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(withTitle: "Show All",
+                        action: #selector(NSApplication.unhideAllApplications(_:)),
+                        keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit MonitorOff",
+                        action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        mainMenu.addItem(appItem)
+
+        let displaysItem = NSMenuItem()
+        displaysMenu.delegate = self
+        displaysItem.submenu = displaysMenu
+        mainMenu.addItem(displaysItem)
+
+        let windowItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Minimize",
+                           action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowMenu.addItem(withTitle: "Close",
+                           action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowMenu.addItem(.separator())
+        windowMenu.addItem(withTitle: "Bring All to Front",
+                           action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
+        windowItem.submenu = windowMenu
+        mainMenu.addItem(windowItem)
+
+        NSApp.mainMenu = mainMenu
+        NSApp.windowsMenu = windowMenu
     }
 
     private func handleHotkey(_ id: UInt32) {
@@ -682,16 +757,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Populates both the menu bar item and the Displays menu in the main menu.
     func menuNeedsUpdate(_ menu: NSMenu) {
+        // Only the status item carries the full set. The main menu already has
+        // Open Control Panel, Set Shortcuts and Quit in the app menu.
+        let isStatusItem = (menu === statusMenu)
         menu.removeAllItems()
 
-        let panel = NSMenuItem(title: "Open Control Panel…",
-                               action: #selector(openPanel),
-                               keyEquivalent: "")
-        panel.target = self
-        menu.addItem(panel)
-
-        menu.addItem(.separator())
+        if isStatusItem {
+            let panel = NSMenuItem(title: "Open Control Panel…",
+                                   action: #selector(openPanel),
+                                   keyEquivalent: "")
+            panel.target = self
+            menu.addItem(panel)
+            menu.addItem(.separator())
+        }
 
         let displays = DisplayController.shared.onlineDisplays()
         for (i, display) in displays.enumerated() {
@@ -699,7 +779,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let item = NSMenuItem(title: title,
                                   action: #selector(toggleDisplay(_:)),
                                   keyEquivalent: "")
-            applyKeyEquivalent(item, actionID: UInt32(i + 1))
+            // Main-menu key equivalents fire while the app is frontmost, which
+            // would double up with the global hotkey. Status menus don't.
+            if isStatusItem { applyKeyEquivalent(item, actionID: UInt32(i + 1)) }
             item.target = self
             item.representedObject = NSNumber(value: display.id)
             item.state = display.isActive ? .on : .off
@@ -711,9 +793,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let reconnect = NSMenuItem(title: "Reconnect All Displays",
                                    action: #selector(reconnectAll),
                                    keyEquivalent: "")
-        applyKeyEquivalent(reconnect, actionID: 0)
+        if isStatusItem { applyKeyEquivalent(reconnect, actionID: 0) }
         reconnect.target = self
         menu.addItem(reconnect)
+
+        guard isStatusItem else { return }
 
         menu.addItem(.separator())
 
@@ -758,5 +842,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
-app.setActivationPolicy(.accessory)
+// .regular puts MonitorOff in the Dock and the app switcher alongside its
+// menu bar item. The menu bar item works the same either way.
+app.setActivationPolicy(.regular)
 app.run()

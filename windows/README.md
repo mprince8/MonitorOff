@@ -45,6 +45,7 @@ pulls v7, which WiX 5 cannot load.
 | Global shortcuts | `RegisterHotKey` on a hidden message window |
 | Sleep displays | `WM_SYSCOMMAND` / `SC_MONITORPOWER` broadcast |
 | Start with Windows | per-user `HKCU\...\CurrentVersion\Run` entry |
+| Taskbar presence | the control panel is a normal `ShowInTaskbar` window, opened at launch |
 
 Settings live in `%APPDATA%\MonitorOff\settings.json` — dim levels, saved display modes,
 and custom shortcuts.
